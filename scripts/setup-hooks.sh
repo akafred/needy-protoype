@@ -43,9 +43,9 @@ cat > "$HOOKS_DIR/post-commit" << 'EOF'
 echo ""
 echo "=== Test Coverage Report ==="
 
-# Go coverage
+# Go unit test coverage
 if command -v go &> /dev/null; then
-    go test -coverprofile=/tmp/needy-coverage.out ./... 2>/dev/null
+    go test -coverprofile=/tmp/needy-coverage.out ./pkg/... ./internal/... 2>/dev/null
     if [ -f /tmp/needy-coverage.out ]; then
         echo ""
         echo "Go Package Coverage:"
@@ -54,16 +54,14 @@ if command -v go &> /dev/null; then
     fi
 fi
 
-# Python test coverage (optional)
-if command -v pytest &> /dev/null && [ -f "tests/test_scenarios.py" ]; then
-    echo ""
-    echo "Running Python scenario tests..."
-    pytest tests/test_scenarios.py -q --tb=no 2>/dev/null
-    if [ $? -eq 0 ]; then
-        echo "✓ All scenario tests passed"
-    else
-        echo "⚠ Some scenario tests failed"
-    fi
+# Go integration tests
+echo ""
+echo "Running integration tests..."
+go test ./tests/integration/... -count=1 -v 2>&1 | grep -E "^(--- PASS|--- FAIL|PASS|FAIL|ok)"
+if [ ${PIPESTATUS[0]} -eq 0 ]; then
+    echo "✓ All integration tests passed"
+else
+    echo "⚠ Some integration tests failed"
 fi
 
 echo ""
@@ -75,4 +73,4 @@ echo "Git hooks installed successfully!"
 echo ""
 echo "Hooks installed:"
 echo "  - pre-commit: go fmt, go vet"
-echo "  - post-commit: test coverage report"
+echo "  - post-commit: test coverage report, integration tests"

@@ -24,14 +24,3 @@ updates:
     labels:
       - "dependencies"
       - "ci"
-
-  # Python (for test dependencies)
-  - package-ecosystem: "pip"
-    directory: "/python-proto"
-    schedule:
-      interval: "monthly"
-    commit-message:
-      prefix: "deps"
-    labels:
-      - "dependencies"
-      - "python"

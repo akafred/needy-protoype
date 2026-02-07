@@ -18,30 +18,18 @@ jobs:
       with:
         go-version: 'stable'
     
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-    
-    - name: Install Python dependencies
-      run: |
-        cd python-proto
-        pip install -e ".[dev]"
-        cd ..
-        pip install pytest
-    
     - name: Build binaries
       run: |
         go build -o nd ./cmd/nd
         go build -o ndadm ./cmd/ndadm
     
-    - name: Go tests with coverage
+    - name: Unit tests with coverage
       run: |
-        go test -race -coverprofile=coverage.out -covermode=atomic ./...
+        go test -race -coverprofile=coverage.out -covermode=atomic ./pkg/... ./internal/...
         go tool cover -func=coverage.out
     
-    - name: Python scenario tests
-      run: pytest tests/test_scenarios.py -v
+    - name: Integration tests
+      run: go test -v ./tests/integration/...
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v4
