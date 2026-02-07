@@ -14,7 +14,7 @@ import (
 
 func getFreePort() int {
 	listener, _ := net.Listen("tcp", ":0")
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	return listener.Addr().(*net.TCPAddr).Port
 }
 

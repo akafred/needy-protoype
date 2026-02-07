@@ -62,7 +62,7 @@ func (h *TestHarness) Cleanup() {
 	h.StopServer()
 
 	// Remove temp directory
-	os.RemoveAll(h.baseDir)
+	_ = os.RemoveAll(h.baseDir)
 }
 
 // getFreePort finds an available TCP port.
@@ -71,7 +71,7 @@ func getFreePort() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	return listener.Addr().(*net.TCPAddr).Port, nil
 }
 
@@ -326,6 +326,6 @@ func extractPayloadRef(output string) string {
 // ParseJSON parses JSON output into a map.
 func ParseJSON(output string) map[string]interface{} {
 	var result map[string]interface{}
-	json.Unmarshal([]byte(output), &result)
+	_ = json.Unmarshal([]byte(output), &result)
 	return result
 }

@@ -97,7 +97,9 @@ func TestNeedyMessage_OmitsEmptyFields(t *testing.T) {
 	}
 
 	var m map[string]interface{}
-	json.Unmarshal(data, &m)
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("failed to unmarshal: %v", err)
+	}
 
 	// "to" and "payload_ref" should be omitted when empty
 	if _, exists := m["to"]; exists && m["to"] != "" {

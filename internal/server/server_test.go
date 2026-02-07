@@ -8,7 +8,7 @@ import (
 
 func getFreePort() int {
 	listener, _ := net.Listen("tcp", ":0")
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	return listener.Addr().(*net.TCPAddr).Port
 }
 
@@ -40,7 +40,7 @@ func TestServer_StartAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Server not accepting connections: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	// Stop server
 	srv.Stop()

@@ -13,7 +13,9 @@ func TestStore_CreatesFile(t *testing.T) {
 
 	// Create source file
 	srcPath := filepath.Join(tmpDir, "test.txt")
-	os.WriteFile(srcPath, []byte("test content"), 0644)
+	if err := os.WriteFile(srcPath, []byte("test content"), 0644); err != nil {
+		t.Fatalf("Failed to write file: %v", err)
+	}
 
 	ref, err := Store(srcPath, storeDir)
 	if err != nil {
@@ -47,7 +49,9 @@ func TestStore_CreatesDirectory(t *testing.T) {
 	storeDir := filepath.Join(tmpDir, "new", "nested", "dir")
 
 	srcPath := filepath.Join(tmpDir, "test.txt")
-	os.WriteFile(srcPath, []byte("content"), 0644)
+	if err := os.WriteFile(srcPath, []byte("content"), 0644); err != nil {
+		t.Fatalf("Failed to write file: %v", err)
+	}
 
 	_, err := Store(srcPath, storeDir)
 	if err != nil {
@@ -76,7 +80,9 @@ func TestStore_PreservesExtension(t *testing.T) {
 
 	for _, tc := range tests {
 		srcPath := filepath.Join(tmpDir, tc.filename)
-		os.WriteFile(srcPath, []byte("content"), 0644)
+		if err := os.WriteFile(srcPath, []byte("content"), 0644); err != nil {
+			t.Fatalf("Failed to write file: %v", err)
+		}
 
 		ref, err := Store(srcPath, storeDir)
 		if err != nil {
@@ -104,7 +110,9 @@ func TestStore_UniqueReferences(t *testing.T) {
 	storeDir := filepath.Join(tmpDir, "payloads")
 
 	srcPath := filepath.Join(tmpDir, "test.txt")
-	os.WriteFile(srcPath, []byte("content"), 0644)
+	if err := os.WriteFile(srcPath, []byte("content"), 0644); err != nil {
+		t.Fatalf("Failed to write file: %v", err)
+	}
 
 	ref1, _ := Store(srcPath, storeDir)
 	ref2, _ := Store(srcPath, storeDir)
@@ -117,11 +125,15 @@ func TestStore_UniqueReferences(t *testing.T) {
 func TestFetch_ReturnsPath(t *testing.T) {
 	tmpDir := t.TempDir()
 	storeDir := filepath.Join(tmpDir, "payloads")
-	os.MkdirAll(storeDir, 0755)
+	if err := os.MkdirAll(storeDir, 0755); err != nil {
+		t.Fatalf("Failed to mkdir: %v", err)
+	}
 
 	// Create a file in store
 	ref := "abc123.txt"
-	os.WriteFile(filepath.Join(storeDir, ref), []byte("content"), 0644)
+	if err := os.WriteFile(filepath.Join(storeDir, ref), []byte("content"), 0644); err != nil {
+		t.Fatalf("Failed to write file: %v", err)
+	}
 
 	path, err := Fetch(ref, storeDir)
 	if err != nil {
@@ -137,7 +149,9 @@ func TestFetch_ReturnsPath(t *testing.T) {
 func TestFetch_NotFound(t *testing.T) {
 	tmpDir := t.TempDir()
 	storeDir := filepath.Join(tmpDir, "payloads")
-	os.MkdirAll(storeDir, 0755)
+	if err := os.MkdirAll(storeDir, 0755); err != nil {
+		t.Fatalf("Failed to mkdir: %v", err)
+	}
 
 	_, err := Fetch("nonexistent.txt", storeDir)
 	if err == nil {
@@ -152,7 +166,9 @@ func TestStoreAndFetch_RoundTrip(t *testing.T) {
 	// Create and store
 	srcPath := filepath.Join(tmpDir, "original.txt")
 	originalContent := "Hello, World!"
-	os.WriteFile(srcPath, []byte(originalContent), 0644)
+	if err := os.WriteFile(srcPath, []byte(originalContent), 0644); err != nil {
+		t.Fatalf("Failed to write file: %v", err)
+	}
 
 	ref, err := Store(srcPath, storeDir)
 	if err != nil {

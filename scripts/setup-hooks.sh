@@ -27,7 +27,6 @@ fi
 
 # GolangCI-Lint
 if command -v golangci-lint &> /dev/null; then
-    echo "Running golangci-lint..."
     if ! golangci-lint run ./...; then
         echo "golangci-lint failed"
         exit 1

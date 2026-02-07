@@ -68,7 +68,7 @@ func (c *Client) Watch(ctx context.Context) (<-chan *messages.NeedyMessage, erro
 	go func() {
 		<-ctx.Done()
 		if sub.IsValid() {
-			sub.Unsubscribe()
+			_ = sub.Unsubscribe()
 		}
 		close(ch)
 	}()
