@@ -280,6 +280,42 @@ class TestVersionCommand:
             assert "nd version" in result.stdout
 
 
+class TestOnboarding:
+    """Test onboarding experience for new users."""
+
+    def test_onboarding_shown_when_not_initialized(self):
+        """Test that running nd without init shows onboarding."""
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        
+        # Run nd from a temp directory with no config
+        with tempfile.TemporaryDirectory() as tmpdir:
+            nd_path = Path(__file__).parent.parent / "nd"
+            result = subprocess.run(
+                [str(nd_path)],
+                cwd=tmpdir,
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            
+            assert result.returncode == 0
+            assert "Not initialized" in result.stdout
+            assert "nd init --name" in result.stdout
+
+    def test_onboard_command_shows_guide(self):
+        """Test nd onboard shows the guide."""
+        with CLIScenarioRunner() as runner:
+            alice = runner.add_agent("alice")
+            
+            result = alice._run_cli(["onboard"])
+            
+            assert result.returncode == 0
+            assert "Needy:" in result.stdout
+            assert "Core commands:" in result.stdout
+
+
 class TestDeclineResponse:
     """Test decline response intent."""
 

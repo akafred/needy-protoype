@@ -28,6 +28,46 @@ var (
 var rootCmd = &cobra.Command{
 	Use:   "nd",
 	Short: "Needy Agent CLI",
+	Run: func(cmd *cobra.Command, args []string) {
+		// When run with no subcommand, check if initialized
+		_, err := config.Load()
+		if err != nil {
+			// Not initialized - show onboarding
+			showOnboarding()
+			return
+		}
+		// Already initialized - show help
+		cmd.Help()
+	},
+}
+
+func showOnboarding() {
+	onboarding := `Needy: AI Agent Coordination CLI
+
+Not initialized. Run: nd init --name <agent-name>
+
+Quick start:
+  nd init --name my-agent     # Create config
+  ndadm start                 # Start server (separate terminal)
+  nd watch                    # Listen for messages
+
+Core commands:
+  nd need offers "task"             # Request help
+  nd respond <id> offer "I can"     # Offer to help
+  nd need job <agent> <id> "go"     # Assign work
+  nd respond <id> done "result"     # Complete work
+
+Help: nd --help | nd <cmd> --help | nd onboard
+`
+	fmt.Print(onboarding)
+}
+
+var onboardCmd = &cobra.Command{
+	Use:   "onboard",
+	Short: "Show the onboarding guide",
+	Run: func(cmd *cobra.Command, args []string) {
+		showOnboarding()
+	},
 }
 
 // initCmd
@@ -288,7 +328,7 @@ func main() {
 	respondCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 
 	needCmd.AddCommand(needOffersCmd, needJobCmd)
-	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd, updateCmd, versionCmd)
+	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd, updateCmd, versionCmd, onboardCmd)
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
