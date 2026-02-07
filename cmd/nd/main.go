@@ -30,14 +30,15 @@ var rootCmd = &cobra.Command{
 	Short: "Needy Agent CLI",
 	Run: func(cmd *cobra.Command, args []string) {
 		// When run with no subcommand, check if initialized
-		_, err := config.Load()
+		cfg, err := config.Load()
 		if err != nil {
 			// Not initialized - show onboarding
 			showOnboarding()
 			return
 		}
-		// Already initialized - show help
-		cmd.Help()
+		// Already initialized - show status (useful for AI agents)
+		fmt.Printf("Agent: %s\nNATS: %s\nPayloads: %s\nVersion: %s\n", cfg.AgentName, cfg.NatsURL, cfg.GetTempDir(), version)
+		fmt.Println("\nRun 'nd --help' for commands")
 	},
 }
 
