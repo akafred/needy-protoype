@@ -10,13 +10,13 @@ from tests.conftest import requires_nats
 from tests.scenarios.base import CLIScenarioRunner
 
 
-@requires_nats
 class TestSimpleNeedFlowCLI:
     """Test simple need → offer → job → done flow using CLI."""
 
     def test_basic_need(self):
         """Test expressing a basic need via CLI."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             
             # Alice expresses a need
@@ -28,6 +28,7 @@ class TestSimpleNeedFlowCLI:
     def test_full_flow_with_watch(self):
         """Test complete need → offer → job → done flow with watching."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             
@@ -70,13 +71,13 @@ class TestSimpleNeedFlowCLI:
             assert "nats://" in status
 
 
-@requires_nats
 class TestCompetingOffersCLI:
     """Test scenarios with multiple agents offering via CLI."""
 
     def test_multiple_agents_can_offer(self):
         """Test multiple agents can respond to the same need."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             carol = runner.add_agent("carol")
@@ -105,6 +106,7 @@ class TestCompetingOffersCLI:
     def test_assign_one_of_many(self):
         """Test assigning one agent when multiple offered."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             carol = runner.add_agent("carol")
@@ -127,13 +129,13 @@ class TestCompetingOffersCLI:
             # Test passed if no exceptions
 
 
-@requires_nats  
 class TestParallelJobsCLI:
     """Test scenarios with parallel job execution via CLI."""
 
     def test_multiple_parallel_assignments(self):
         """Test one need spawning multiple parallel jobs."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             carol = runner.add_agent("carol")
@@ -164,13 +166,13 @@ class TestParallelJobsCLI:
             # Success if no exceptions
 
 
-@requires_nats
 class TestFailureScenariosCLI:
     """Test failure handling scenarios via CLI."""
 
     def test_job_failure_response(self):
         """Test agent can report job failure."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             
@@ -190,13 +192,13 @@ class TestFailureScenariosCLI:
             assert "Published response" in fail_result["output"]
 
 
-@requires_nats
 class TestPayloadHandlingCLI:
     """Test payload storage via CLI."""
 
     def test_need_with_payload(self):
         """Test expressing need with a payload file."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             
             # Create a test file
@@ -215,6 +217,7 @@ class TestPayloadHandlingCLI:
     def test_response_with_payload(self):
         """Test responding with a result payload."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             bob = runner.add_agent("bob")
             
@@ -242,13 +245,13 @@ class TestPayloadHandlingCLI:
             assert "Payload:" in done_result["output"]
 
 
-@requires_nats
 class TestAgentStatusCLI:
     """Test agent status and configuration."""
 
     def test_cleanup_dry_run(self):
         """Test cleanup --dry-run command."""
         with CLIScenarioRunner() as runner:
+            runner.start_server()
             alice = runner.add_agent("alice")
             
             # Create some payloads

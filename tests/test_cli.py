@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from needy.cli import main
+from needy.cli.agent import main
 from needy.config import NeedyConfig, CONFIG_FILENAME
 
 

@@ -36,7 +36,8 @@ dev = [
 ]
 
 [project.scripts]
-nd = "needy.cli:main"
+nd = "needy.cli.agent:main"
+ndadm = "needy.cli.admin:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["needy"]

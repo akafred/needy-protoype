@@ -45,7 +45,7 @@ class CLIAgent:
         """Run an nd command for this agent."""
         env = os.environ.copy()
         return subprocess.run(
-            ["python", "-m", "needy.cli"] + args,
+            ["python", "-m", "needy.cli.agent"] + args,
             cwd=self.config_dir,
             capture_output=True,
             text=True,
@@ -121,7 +121,7 @@ class CLIAgent:
         
         self._watch_output = []
         self._watch_process = subprocess.Popen(
-            ["python", "-m", "needy.cli", "watch"],
+            ["python", "-m", "needy.cli.agent", "watch"],
             cwd=self.config_dir,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -199,6 +199,61 @@ class CLIScenarioRunner:
         self.agents: dict[str, CLIAgent] = {}
         self._temp_dir: Optional[tempfile.TemporaryDirectory] = None
         self._base_dir: Optional[Path] = None
+        self._server_process: Optional[subprocess.Popen] = None
+
+    def _run_admin(self, args: list[str]) -> subprocess.CompletedProcess:
+        """Run an ndadm command."""
+        env = os.environ.copy()
+        if self._base_dir:
+            env["NEEDY_SERVER_DIR"] = str(self._base_dir / "server")
+        
+        return subprocess.run(
+            ["python", "-m", "needy.cli.admin"] + args,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+
+    def start_server(self) -> None:
+        """Start the NATS server using ndadm."""
+        if not self._base_dir:
+            raise RuntimeError("Runner not setup")
+            
+        # Find a free port
+        import socket
+        sock = socket.socket()
+        sock.bind(("", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        
+        # Update runner's NATS URL so subsequent add_agent calls use it
+        self.nats_url = f"nats://localhost:{port}"
+            
+        print(f"Starting NATS server via ndadm on port {port}...")
+        result = self._run_admin(["start", "--port", str(port)])
+        
+        if result.returncode != 0:
+            print(f"ndadm start failed: {result.stderr}")
+            if "already running" not in result.stdout:
+                 raise RuntimeError(f"Failed to start server: {result.stderr}")
+        
+        # Helper to wait for port
+        import time
+        for i in range(100):
+            try:
+                s = socket.create_connection(("localhost", port), timeout=0.1)
+                s.close()
+                break
+            except (ConnectionRefusedError, OSError):
+                time.sleep(0.1)
+        else:
+            print(f"ndadm output: {result.stdout}")
+            print(f"ndadm stderr: {result.stderr}")
+            raise RuntimeError(f"Server failed to bind to port {port}")
+
+    def stop_server(self) -> None:
+        """Stop the NATS server using ndadm."""
+        self._run_admin(["stop"])
 
     def setup(self) -> None:
         """Set up the scenario environment."""
@@ -211,6 +266,13 @@ class CLIScenarioRunner:
             agent.stop_watch()
         self.agents.clear()
         
+        if self._server_process:
+             # If we started it manually (future refactoring), kill it. 
+             # But we use ndadm stop_server now.
+             pass
+
+        self.stop_server()
+
         if self._temp_dir:
             self._temp_dir.cleanup()
             self._temp_dir = None
