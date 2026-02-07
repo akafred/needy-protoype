@@ -267,6 +267,10 @@ Correlation ID: abc12345...
 $ nd need job alice abc12345 "proceed with summarization"
 ```
 
+## Tutorials
+
+- **[Dual-Agent Scenario](docs/tutorials/dual-agent.md)**: Set up two agents where one requests secret knowledge from another.
+
 ## Development
 
 For detailed development instructions, see **[DEVELOP.md](DEVELOP.md)**.
