@@ -81,7 +81,7 @@ func (c *Config) Save() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(c.Path, data, 0644)
+	return os.WriteFile(c.Path, data, 0600)
 }
 
 // GetTempDir returns absolute path to payload directory

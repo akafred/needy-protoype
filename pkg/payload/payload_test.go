@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestStore_CreatesFile(t *testing.T) {
@@ -185,5 +186,100 @@ func TestStoreAndFetch_RoundTrip(t *testing.T) {
 	content, _ := os.ReadFile(path)
 	if string(content) != originalContent {
 		t.Errorf("expected '%s', got '%s'", originalContent, string(content))
+	}
+}
+
+func TestCleanup_RemovesOldFiles(t *testing.T) {
+	storeDir := t.TempDir()
+
+	// Create an "old" file by setting its mod time to 2 hours ago
+	oldFile := filepath.Join(storeDir, "old-payload.txt")
+	if err := os.WriteFile(oldFile, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	oldTime := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(oldFile, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a "new" file
+	newFile := filepath.Join(storeDir, "new-payload.txt")
+	if err := os.WriteFile(newFile, []byte("new"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Cleanup files older than 1 hour
+	removed, err := Cleanup(storeDir, 1*time.Hour, false)
+	if err != nil {
+		t.Fatalf("Cleanup failed: %v", err)
+	}
+
+	if len(removed) != 1 {
+		t.Errorf("expected 1 file removed, got %d", len(removed))
+	}
+	if len(removed) == 1 && removed[0] != "old-payload.txt" {
+		t.Errorf("expected 'old-payload.txt' removed, got %q", removed[0])
+	}
+
+	// Old file should be gone
+	if _, err := os.Stat(oldFile); !os.IsNotExist(err) {
+		t.Error("expected old file to be removed")
+	}
+
+	// New file should still exist
+	if _, err := os.Stat(newFile); os.IsNotExist(err) {
+		t.Error("expected new file to still exist")
+	}
+}
+
+func TestCleanup_DryRunDoesNotDelete(t *testing.T) {
+	storeDir := t.TempDir()
+
+	// Create an "old" file
+	oldFile := filepath.Join(storeDir, "old-payload.txt")
+	if err := os.WriteFile(oldFile, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	oldTime := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(oldFile, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dry run
+	removed, err := Cleanup(storeDir, 1*time.Hour, true)
+	if err != nil {
+		t.Fatalf("Cleanup failed: %v", err)
+	}
+
+	if len(removed) != 1 {
+		t.Errorf("expected 1 file to be reported, got %d", len(removed))
+	}
+
+	// File should still exist
+	if _, err := os.Stat(oldFile); os.IsNotExist(err) {
+		t.Error("expected file to still exist in dry-run mode")
+	}
+}
+
+func TestCleanup_EmptyDirectory(t *testing.T) {
+	storeDir := t.TempDir()
+
+	removed, err := Cleanup(storeDir, 1*time.Hour, false)
+	if err != nil {
+		t.Fatalf("Cleanup failed: %v", err)
+	}
+
+	if len(removed) != 0 {
+		t.Errorf("expected 0 removed, got %d", len(removed))
+	}
+}
+
+func TestCleanup_NonexistentDirectory(t *testing.T) {
+	removed, err := Cleanup("/nonexistent/dir", 1*time.Hour, false)
+	if err != nil {
+		t.Fatalf("Cleanup should handle nonexistent dir gracefully: %v", err)
+	}
+	if len(removed) != 0 {
+		t.Errorf("expected 0 removed, got %d", len(removed))
 	}
 }

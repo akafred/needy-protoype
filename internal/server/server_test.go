@@ -2,6 +2,7 @@ package server
 
 import (
 	"net"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -14,7 +15,7 @@ func getFreePort() int {
 
 func TestNewServer(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
@@ -25,7 +26,7 @@ func TestNewServer(t *testing.T) {
 
 func TestServer_StartAndStop(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
@@ -57,7 +58,7 @@ func TestServer_StartAndStop(t *testing.T) {
 
 func TestServer_MultipleStarts(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
@@ -72,9 +73,5 @@ func TestServer_MultipleStarts(t *testing.T) {
 }
 
 func itoa(i int) string {
-	return string(rune('0'+i/10000%10)) +
-		string(rune('0'+i/1000%10)) +
-		string(rune('0'+i/100%10)) +
-		string(rune('0'+i/10%10)) +
-		string(rune('0'+i%10))
+	return strconv.Itoa(i)
 }

@@ -19,11 +19,13 @@ import (
 )
 
 var (
-	agentName   string
-	natsURL     string
-	tempDir     string
-	payloadPath string
-	version     = "dev"
+	agentName    string
+	natsURL      string
+	tempDir      string
+	payloadPath  string
+	cleanupHours int
+	cleanupDry   bool
+	version      = "dev"
 )
 
 var rootCmd = &cobra.Command{
@@ -128,9 +130,24 @@ var needJobCmd = &cobra.Command{
 	},
 }
 
+func storePayloadIfNeeded(cfg *config.Config) string {
+	if payloadPath == "" {
+		return ""
+	}
+	pref, err := payload.Store(payloadPath, cfg.GetTempDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	return pref
+}
+
 func publishNeed(intent string, content string, corrID string, to string) {
 	cfg, err := config.Load()
 	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := messages.ValidateTypeIntent(messages.TypeNeed, intent); err != nil {
 		log.Fatal(err)
 	}
 
@@ -140,14 +157,7 @@ func publishNeed(intent string, content string, corrID string, to string) {
 	}
 	defer cli.Close()
 
-	var pref string
-	if payloadPath != "" {
-		p, err := payload.Store(payloadPath, cfg.GetTempDir())
-		if err != nil {
-			log.Fatal(err)
-		}
-		pref = p
-	}
+	pref := storePayloadIfNeeded(cfg)
 
 	msg := messages.New(cfg.AgentName, messages.TypeNeed, intent, content, corrID)
 	msg.Payload = pref
@@ -180,20 +190,17 @@ func publishResponse(corrID string, intent string, content string) {
 		log.Fatal(err)
 	}
 
+	if err := messages.ValidateTypeIntent(messages.TypeResponse, intent); err != nil {
+		log.Fatal(err)
+	}
+
 	cli, err := client.New(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer cli.Close()
 
-	var pref string
-	if payloadPath != "" {
-		p, err := payload.Store(payloadPath, cfg.GetTempDir())
-		if err != nil {
-			log.Fatal(err)
-		}
-		pref = p
-	}
+	pref := storePayloadIfNeeded(cfg)
 
 	msg := messages.New(cfg.AgentName, messages.TypeResponse, intent, content, corrID)
 	msg.Payload = pref
@@ -284,7 +291,25 @@ var cleanupCmd = &cobra.Command{
 	Use:   "cleanup",
 	Short: "Clean up old payloads",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Not implemented yet")
+		cfg, err := config.Load()
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		maxAge := time.Duration(cleanupHours) * time.Hour
+		removed, err := payload.Cleanup(cfg.GetTempDir(), maxAge, cleanupDry)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		if cleanupDry {
+			fmt.Printf("Would remove %d payload(s)\n", len(removed))
+		} else {
+			fmt.Printf("Removed %d payload(s)\n", len(removed))
+		}
+		for _, name := range removed {
+			fmt.Println(name)
+		}
 	},
 }
 
@@ -338,6 +363,8 @@ func main() {
 	needJobCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 	respondCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 	watchCmd.Flags().IntVar(&watchTimeout, "timeout", 300, "Timeout in seconds (default 5m, 0 = indefinite)")
+	cleanupCmd.Flags().IntVar(&cleanupHours, "hours", 24, "Remove payloads older than this many hours")
+	cleanupCmd.Flags().BoolVar(&cleanupDry, "dry-run", false, "Show what would be removed without deleting")
 
 	needCmd.AddCommand(needOffersCmd, needJobCmd)
 	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd, updateCmd, versionCmd, onboardCmd)
