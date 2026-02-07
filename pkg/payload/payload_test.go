@@ -214,8 +214,11 @@ func TestCleanup_RemovesOldFiles(t *testing.T) {
 		t.Fatalf("Cleanup failed: %v", err)
 	}
 
-	if len(removed) != 1 || removed[0] != "new-payload.txt" && removed[0] != "old-payload.txt" {
-		// should remove "old-payload.txt"
+	if len(removed) != 1 {
+		t.Errorf("expected 1 file removed, got %d", len(removed))
+	}
+	if len(removed) == 1 && removed[0] != "old-payload.txt" {
+		t.Errorf("expected 'old-payload.txt' removed, got %q", removed[0])
 	}
 
 	// Old file should be gone
