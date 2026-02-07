@@ -29,19 +29,11 @@ builds:
       - -s -w -X main.version={{.Version}}
 
 archives:
-  - id: nd
+  - id: needy
     builds:
       - nd
-    name_template: "nd_{{ .Os }}_{{ .Arch }}"
-    format: tar.gz
-    files:
-      - LICENSE
-      - README.md
-
-  - id: ndadm
-    builds:
       - ndadm
-    name_template: "ndadm_{{ .Os }}_{{ .Arch }}"
+    name_template: "needy_{{ .Os }}_{{ .Arch }}"
     format: tar.gz
     files:
       - LICENSE
@@ -63,6 +55,8 @@ changelog:
 
 brews:
   - name: needy
+    ids:
+      - needy
     repository:
       owner: akafred
       name: homebrew-needy
