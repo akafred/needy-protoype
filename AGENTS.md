@@ -8,13 +8,15 @@
 
 **Key insight**: The backend is intentionally "stupid" - it just broadcasts messages. All intelligence lives in the agents using the CLI.
 
+**Language**: Go (migrated from Python prototype in Feb 2026)
+
 ## Architecture Summary
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                         NATS Server                              │
+│                    Embedded NATS Server                          │
 │                   Subject: needy.all                             │
-│              (all messages broadcast here)                       │
+│              (started via ndadm start)                           │
 └─────────────────────────────────────────────────────────────────┘
                               │
                     ┌─────────┴─────────┐
@@ -31,68 +33,78 @@
 
 | Component | Technology | Purpose |
 |-----------|------------|---------|
-| CLI | Click | Command-line interface |
-| Messaging | NATS (nats-py) | Pub/sub messaging |
-| Models | Pydantic v2 | Message validation |
-| Testing | pytest, pytest-asyncio | Test framework |
-| Packaging | Hatch (pyproject.toml) | Build system |
+| Agent CLI (`nd`) | Go + Cobra | Agent commands |
+| Admin CLI (`ndadm`) | Go + Cobra | Server management |
+| Messaging | NATS (embedded) | Pub/sub messaging |
+| Testing | Python pytest | Integration tests |
+| Releases | GoReleaser | Cross-platform builds |
+| CI/CD | GitHub Actions | Testing, scanning, releases |
 
 ## File Structure & Responsibility
 
-### Core Package (`needy/`)
+### Go Packages
 
-| File | Purpose | Key Classes/Functions |
-|------|---------|----------------------|
-| `cli.py` | CLI commands | `main()`, command functions |
-| `client.py` | NATS wrapper | `NeedyClient`, `publish_message()` |
-| `config.py` | Config handling | `NeedyConfig`, `require_config()` |
-| `messages.py` | Message models | `NeedyMessage`, `create_need_*()`, `create_response()` |
-| `payload.py` | File storage | `store_payload()`, `fetch_payload()`, `cleanup_payloads()` |
-| `utils.py` | Helpers | `generate_id()`, `now_iso()` |
+| Directory | Purpose | Key Types |
+|-----------|---------|-----------|
+| `cmd/nd/` | Agent CLI entry point | `main()`, command definitions |
+| `cmd/ndadm/` | Admin CLI entry point | `main()`, server commands |
+| `pkg/client/` | NATS wrapper | `Client`, `Publish()`, `Watch()` |
+| `pkg/config/` | Config handling | `Config`, `Load()`, `Save()` |
+| `pkg/messages/` | Message models | `NeedyMessage`, `New()` |
+| `pkg/payload/` | File storage | `Store()`, `Fetch()` |
+| `internal/server/` | Embedded NATS | `Server`, `Start()`, `Stop()` |
 
 ### Tests (`tests/`)
 
 | File | Tests |
 |------|-------|
-| `test_messages.py` | Message models and factories |
-| `test_config.py` | Config loading/saving |
-| `test_payload.py` | Payload storage |
-| `test_cli.py` | CLI commands (unit) |
-| `test_scenarios.py` | Integration tests (need NATS) |
-| `scenarios/base.py` | CLI-based test infrastructure |
+| `test_scenarios.py` | Full CLI integration tests |
+| `scenarios/base.py` | Test infrastructure (CLIAgent, CLIScenarioRunner) |
+| `conftest.py` | Pytest fixtures |
 
 ### Documentation (`docs/`)
 
 | File | Content |
 |------|---------|
-| `adr/ADR-001-messaging-technology.md` | Why we chose NATS |
-| `adr/ADR-002-message-protocol.md` | Message format specification |
+| `adr/ADR-001-messaging-technology.md` | Why NATS |
+| `adr/ADR-002-message-protocol.md` | Message format |
+| `adr/ADR-003-network-identity.md` | Agent identity (planned) |
+| `adr/ADR-004-go-migration.md` | Python to Go decision |
+
+### Development Docs
+
+| File | Content |
+|------|---------|
+| `DEVELOP.md` | Developer setup and workflows |
+| `AGENTS.md` | This file (AI assistant guide) |
+| `CONTRIBUTING.md` | Human contributor guidelines |
 
 ## Message Protocol
 
 Two message types with specific intents:
 
-```python
-# Type: need
-# Intents: offers, job
+```go
+// Type: need
+// Intents: offers, job
 
-# Type: response  
-# Intents: offer, done, fail, decline
+// Type: response  
+// Intents: offer, done, fail
 ```
 
 ### Message Schema
 
-```python
-class NeedyMessage(BaseModel):
-    id: str                    # UUID for this message
-    correlation_id: str        # Links related messages
-    timestamp: datetime        # ISO 8601
-    from_agent: str            # Sender (alias="from" in JSON)
-    type: MessageType          # "need" or "response"
-    intent: str                # See above
-    to: Optional[str]          # Target agent for directed messages
-    content: str               # Human-readable description
-    payload_ref: Optional[str] # Path to payload file
+```go
+type NeedyMessage struct {
+    ID        string `json:"id"`           // UUID for this message
+    CorrID    string `json:"correlation_id"` // Links related messages
+    Timestamp string `json:"timestamp"`    // ISO 8601
+    From      string `json:"from"`         // Sender agent
+    Type      string `json:"type"`         // "need" or "response"
+    Intent    string `json:"intent"`       // See above
+    To        string `json:"to,omitempty"` // Target agent (for job)
+    Content   string `json:"content"`      // Human-readable description
+    Payload   string `json:"payload_ref,omitempty"` // Payload reference
+}
 ```
 
 ### Typical Flow
@@ -108,124 +120,140 @@ class NeedyMessage(BaseModel):
 
 ### Adding a New CLI Command
 
-1. Add command function in `needy/cli.py`
-2. Decorate with `@main.command()` or add to subgroup
-3. Use `require_config()` if command needs agent identity
-4. Add tests in `tests/test_cli.py`
+1. Add command definition in `cmd/nd/main.go` or `cmd/ndadm/main.go`
+2. Use Cobra command structure
+3. Add tests in `tests/test_scenarios.py`
 
-```python
-@main.command()
-@click.argument("arg")
-def mycommand(arg: str):
-    """Command description."""
-    config = require_config()
-    # Implementation
-    click.echo(f"Done: {arg}")
+```go
+var myCmd = &cobra.Command{
+    Use:   "mycommand [arg]",
+    Short: "Description of command",
+    Args:  cobra.ExactArgs(1),
+    Run: func(cmd *cobra.Command, args []string) {
+        cfg, err := config.Load()
+        if err != nil {
+            log.Fatal(err)
+        }
+        // Implementation
+        fmt.Printf("Done: %s\n", args[0])
+    },
+}
+
+func init() {
+    rootCmd.AddCommand(myCmd)
+}
 ```
 
-### Adding a New Message Type
+### Adding a New Package
 
-1. Add intent enum value in `needy/messages.py`
-2. Create factory function if needed
-3. Update CLI commands to use it
-4. Add tests in `tests/test_messages.py`
+1. Create directory under `pkg/` (public) or `internal/` (private)
+2. Add Go files with appropriate package declaration
+3. Import using full module path
+
+```go
+import "github.com/akafred/needy/pkg/mypackage"
+```
 
 ### Modifying the NATS Client
 
-The client is in `needy/client.py`. Key methods:
-- `publish()` - Send a message
-- `subscribe()` - Register callback for messages
-- `watch()` - Async iterator for messages
-
-All methods are async. Use `asyncio.run()` in CLI commands.
+The client is in `pkg/client/client.go`. Key methods:
+- `Publish(msg)` - Send a message
+- `Watch(ctx)` - Returns channel for incoming messages
+- `Close()` - Disconnect
 
 ## Testing Strategy
 
-### Unit Tests (No NATS Required)
+### Building for Tests
 
 ```bash
-pytest tests/test_messages.py tests/test_config.py tests/test_payload.py tests/test_cli.py
+go build -o nd ./cmd/nd
+go build -o ndadm ./cmd/ndadm
 ```
 
-These use:
-- Pydantic model validation
-- Click's `CliRunner` for CLI testing
-- Temporary directories for file tests
-
-### Integration Tests (Require NATS)
+### Running Tests
 
 ```bash
-# Start NATS first
-nats-server
-
-# Run integration tests
+# All scenario tests
 pytest tests/test_scenarios.py -v
+
+# With coverage
+pytest tests/test_scenarios.py --cov=tests
 ```
 
-Use `@requires_nats` marker to skip if NATS unavailable.
+### Go Unit Tests
 
-### CLI-Based Scenario Testing
+```bash
+go test ./...
+go test -cover ./...
+```
 
-Tests use actual CLI commands via subprocess:
+### Test Infrastructure
+
+Tests use `CLIScenarioRunner` which:
+1. Starts embedded NATS via `ndadm start`
+2. Creates isolated agent directories
+3. Invokes `nd` commands via subprocess
+4. Validates outputs and message flow
 
 ```python
-class CLIAgent:
-    def need_offers(self, content: str) -> dict:
-        # Runs: nd need offers "content"
-        
-    def respond_offer(self, correlation_id: str, content: str) -> dict:
-        # Runs: nd respond <id> offer "content"
+with CLIScenarioRunner() as runner:
+    runner.start_server()
+    alice = runner.add_agent("alice")
+    bob = runner.add_agent("bob")
+    
+    result = alice.need_offers("summarize this")
+    bob.respond_offer(result["correlation_id"], "I can help")
 ```
-
-This tests the full stack as users experience it.
 
 ## Important Patterns
 
-### Async/Sync Bridge
-
-CLI is synchronous but NATS client is async:
-
-```python
-# In CLI command
-asyncio.run(publish_message(config.nats_url, msg))
-```
-
 ### Configuration Loading
 
-Always use `require_config()` for commands that need agent identity:
+Always load config for commands that need agent identity:
 
-```python
-def mycommand():
-    config = require_config()  # Raises ClickException if no config
-    # Use config.agent_name, config.nats_url, etc.
+```go
+cfg, err := config.Load()
+if err != nil {
+    log.Fatal("Not initialized (run 'nd init' first)")
+}
 ```
 
 ### Payload Storage
 
-Payloads stored in temp directory by correlation_id:
+Payloads stored in configured temp directory:
 
 ```
-/tmp/needy/
-  <correlation-id>/
-    filename1.txt
-    filename2.pdf
+./payloads/
+  <uuid>.txt
+  <uuid>.pdf
 ```
 
-Use `store_payload()` and `fetch_payload()` functions.
+Use `payload.Store()` and `payload.Fetch()` functions.
+
+### Error Handling
+
+Go style - check errors immediately:
+
+```go
+cli, err := client.New(cfg)
+if err != nil {
+    log.Fatal(err)
+}
+defer cli.Close()
+```
 
 ## Gotchas & Warnings
 
-1. **JSON Serialization**: Use `model_dump_json(by_alias=True)` to get `"from"` instead of `"from_agent"`
-
-2. **macOS Paths**: `/var` symlinks to `/private/var`. Use `.resolve()` for path comparisons in tests.
-
-3. **NATS Connection**: Always use context manager or explicit close:
-   ```python
-   async with NeedyClient(url) as client:
-       await client.publish(msg)
+1. **Build Before Test**: Python tests invoke compiled binaries. Always rebuild after changes:
+   ```bash
+   go build -o nd ./cmd/nd && go build -o ndadm ./cmd/ndadm
    ```
 
-4. **Test Isolation**: CLI tests use `runner.isolated_filesystem()` for clean state.
+2. **Port Conflicts**: Tests use random ports to avoid conflicts. If tests fail mysteriously, check for orphaned `ndadm` processes.
+
+3. **Version Variable**: `version` is set via ldflags at build time. In dev, it's "dev".
+
+4. **Self-Update**: Won't work in dev builds (non-semver version). Only works with released versions.
 
 ## Extension Points
 
@@ -234,7 +262,7 @@ Use `store_payload()` and `fetch_payload()` functions.
 NATS supports NKeys/JWT auth. When implementing:
 1. Add auth fields to config
 2. Pass credentials to NATS client
-3. Update ADR-001 with auth decision
+3. See ADR-003 for identity design
 
 ### Future: Message Persistence
 
@@ -252,21 +280,28 @@ Currently all messages go to `needy.all`. Could add:
 ## Quick Reference
 
 ```bash
+# Build
+go build -o nd ./cmd/nd
+go build -o ndadm ./cmd/ndadm
+
+# Start server
+./ndadm start
+
+# Try the CLI (in another terminal)
+./nd init --name test-agent
+./nd need offers "hello world"
+./nd watch
+
 # Run tests
-source .venv/bin/activate
-pytest -v
+pytest tests/test_scenarios.py -v
 
-# Start NATS
-nats-server
-
-# Try the CLI
-nd init --name test-agent
-nd need offers "hello world"
-nd watch
+# Install git hooks
+./scripts/setup-hooks.sh
 ```
 
-## Questions?
+## Resources
 
-- Check ADRs in `docs/adr/` for design decisions
-- Check test files for usage examples
-- Message format defined in `needy/messages.py`
+- **[DEVELOP.md](DEVELOP.md)** - Full development guide
+- **[docs/adr/](docs/adr/)** - Architecture decisions
+- **[README.md](README.md)** - User documentation
+- Test files for usage examples

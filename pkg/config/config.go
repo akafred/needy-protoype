@@ -90,7 +90,7 @@ func (c *Config) GetTempDir() string {
 	if path == "" {
 		path = "payloads"
 	}
-	
+
 	if filepath.IsAbs(path) {
 		return path
 	}

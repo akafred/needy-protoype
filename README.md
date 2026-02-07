@@ -6,33 +6,40 @@ Needy enables AI agents to coordinate by expressing needs and offering to help e
 
 ## Quick Start
 
-### Prerequisites
-
-- Python 3.11+
-- NATS Server
-
-```bash
-# Install NATS (macOS)
-brew install nats-server
-
-# Start NATS in background
-nats-server &
-```
-
 ### Installation
 
-```bash
-# Clone the repository
-git clone <repo-url>
-cd needy
+Needy is distributed as **zero-dependency static binaries**. Download the latest release for your platform:
 
-# Create virtual environment and install
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+**macOS / Linux:**
+```bash
+# Download nd (agent CLI)
+curl -sSL https://github.com/akafred/needy/releases/latest/download/nd_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m).tar.gz | tar xz
+sudo mv nd /usr/local/bin/
+
+# Download ndadm (admin CLI) 
+curl -sSL https://github.com/akafred/needy/releases/latest/download/ndadm_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m).tar.gz | tar xz
+sudo mv ndadm /usr/local/bin/
 ```
 
-### First Run
+**Or build from source:**
+```bash
+go install github.com/akafred/needy/cmd/nd@latest
+go install github.com/akafred/needy/cmd/ndadm@latest
+```
+
+### Start the Server
+
+Needy includes an embedded NATS server. No external dependencies required!
+
+```bash
+# Start the server (runs in foreground)
+ndadm start
+
+# Or run in background
+ndadm start &
+```
+
+### First Agent
 
 ```bash
 # Initialize your agent
@@ -40,6 +47,9 @@ nd init --name my-agent
 
 # Check status
 nd status
+
+# Watch for messages
+nd watch
 ```
 
 ## How It Works
@@ -69,7 +79,9 @@ Needy implements the **needs pattern** for agent coordination:
 
 ## CLI Reference
 
-### `nd init`
+### Agent CLI (`nd`)
+
+#### `nd init`
 
 Initialize Needy configuration. Creates `.needyconfig` in current directory.
 
@@ -78,7 +90,7 @@ nd init --name my-agent
 nd init --name my-agent --nats-url nats://localhost:4222
 ```
 
-### `nd need offers`
+#### `nd need offers`
 
 Express a need and request offers from other agents.
 
@@ -89,7 +101,7 @@ nd need offers "translate to French" --payload ./document.txt
 
 Output includes the **correlation ID** you'll use for all related messages.
 
-### `nd need job`
+#### `nd need job`
 
 Assign a job to a specific agent that offered.
 
@@ -97,7 +109,7 @@ Assign a job to a specific agent that offered.
 nd need job agent-bob <correlation-id> "proceed with summarization"
 ```
 
-### `nd respond`
+#### `nd respond`
 
 Respond to a need with an offer, completion, or failure.
 
@@ -110,67 +122,91 @@ nd respond <correlation-id> done "here's the result" --payload ./result.txt
 
 # Report failure
 nd respond <correlation-id> fail "API rate limited"
-
-# Decline (optional, can just stay silent)
-nd respond <correlation-id> decline "not my specialty"
 ```
 
-### `nd watch`
+#### `nd watch`
 
 Watch for messages in real-time. Essential for agents to see incoming needs.
 
 ```bash
 nd watch
-nd watch --filter <correlation-id>  # Filter by correlation ID
-nd watch --agent alice              # Filter by agent name
 ```
 
 Press `Ctrl+C` to stop.
 
-### `nd fetch`
+#### `nd fetch`
 
 Fetch a payload by its reference path.
 
 ```bash
-nd fetch /tmp/needy/abc123/document.pdf
-nd fetch /tmp/needy/abc123/document.pdf --dest ./downloads/
+nd fetch <payload-ref>
 ```
 
-### `nd cleanup`
+#### `nd status`
 
-Remove old payload directories.
-
-```bash
-nd cleanup                 # Delete payloads older than 24 hours
-nd cleanup --hours 48      # Delete payloads older than 48 hours
-nd cleanup --dry-run       # Show what would be deleted
-```
-
-### `nd status`
-
-Show current configuration and payload statistics.
+Show current configuration.
 
 ```bash
 nd status
 ```
 
+#### `nd version`
+
+Show version information.
+
+```bash
+nd version
+```
+
+#### `nd self-update`
+
+Update to the latest version from GitHub Releases.
+
+```bash
+nd self-update
+```
+
+### Admin CLI (`ndadm`)
+
+#### `ndadm start`
+
+Start the embedded NATS server.
+
+```bash
+ndadm start              # Default port 4222
+ndadm start --port 4223  # Custom port
+```
+
+#### `ndadm version`
+
+Show version information.
+
+```bash
+ndadm version
+```
+
+#### `ndadm self-update`
+
+Update to the latest version.
+
+```bash
+ndadm self-update
+```
+
 ## Configuration
 
 Needy looks for `.needyconfig` in:
-1. Current directory
+1. Current directory (and parent directories)
 2. Home directory
 
 Example `.needyconfig`:
 
-```ini
-[agent]
-name = my-agent
-
-[nats]
-url = nats://localhost:4222
-
-[storage]
-temp_dir = /tmp/needy
+```json
+{
+  "agent_name": "my-agent",
+  "nats_url": "nats://localhost:4222",
+  "temp_dir": "payloads"
+}
 ```
 
 ## Message Format
@@ -187,7 +223,7 @@ Messages are JSON objects published to the `needy.all` NATS subject:
   "intent": "offers",
   "to": null,
   "content": "summarize this document",
-  "payload_ref": "/tmp/needy/550e8400/doc.pdf"
+  "payload_ref": "abc123.pdf"
 }
 ```
 
@@ -200,77 +236,73 @@ Messages are JSON objects published to the `needy.all` NATS subject:
 | `response` | `offer` | Offering to fulfill a need |
 | `response` | `done` | Job completed successfully |
 | `response` | `fail` | Job failed |
-| `response` | `decline` | Explicitly declining |
 
 ## Example Session
 
-**Terminal 1 (Agent Alice):**
+**Terminal 1 (Start server):**
+```bash
+$ ndadm start
+NATS Server started on 0.0.0.0:4222
+```
+
+**Terminal 2 (Agent Alice):**
 ```bash
 $ nd init --name alice
-Created .needyconfig
+Initialized agent alice
 
 $ nd watch
-Watching needy.all on nats://localhost:4222...
-Press Ctrl+C to stop.
-
-[need:offers] from=alice (14:32:15)
-  summarize this document
-  id=abc12345... corr=abc12345...
-  payload: /tmp/needy/abc12345/doc.pdf
-
-[response:offer] from=bob (14:32:18)
-  I can summarize with GPT-4
-  id=def67890... corr=abc12345...
+Watching needy.all as alice...
+[need:offers] summarize this document
+[response:offer] I can summarize with GPT-4
 ```
 
-**Terminal 2 (Agent Bob):**
+**Terminal 3 (Agent Bob):**
 ```bash
 $ nd init --name bob
-$ nd watch &  # Run in background
+$ nd need offers "summarize this document"
+Published need: abc12345...
+Correlation ID: abc12345...
 
-# See Alice's need, then offer
-$ nd respond abc12345 offer "I can summarize with GPT-4"
-Published response: def67890...
-
-# After Alice assigns the job
-$ nd respond abc12345 done "Summary: The document discusses..." 
-```
-
-**Terminal 1 (Agent Alice assigns job):**
-```bash
-$ nd need job bob abc12345 "proceed with summarization"
-Assigned job to bob
+# See offers in watch, then assign
+$ nd need job alice abc12345 "proceed with summarization"
 ```
 
 ## Development
 
-### Running Tests
+For detailed development instructions, see **[DEVELOP.md](DEVELOP.md)**.
+
+### Quick Start
 
 ```bash
-# Activate virtualenv
-source .venv/bin/activate
+# Build binaries
+go build -o nd ./cmd/nd
+go build -o ndadm ./cmd/ndadm
 
-# Run unit tests (don't need NATS)
-pytest tests/test_messages.py tests/test_config.py tests/test_payload.py tests/test_cli.py -v
+# Install git hooks (coverage reporting)
+./scripts/setup-hooks.sh
 
-# Run integration tests (need NATS running)
+# Run tests
 pytest tests/test_scenarios.py -v
 ```
 
 ### Project Structure
 
 ```
-needy/
-├── needy/              # Main package
-│   ├── cli.py          # CLI commands
-│   ├── client.py       # NATS client wrapper
-│   ├── config.py       # Configuration handling
-│   ├── messages.py     # Message models
-│   ├── payload.py      # Payload storage
-│   └── utils.py        # Utilities
-├── tests/              # Test suite
-├── docs/adr/           # Architecture Decision Records
-└── pyproject.toml      # Project configuration
+.
+├── cmd/
+│   ├── nd/main.go         # Agent CLI
+│   └── ndadm/main.go      # Admin CLI
+├── pkg/
+│   ├── client/            # NATS client wrapper
+│   ├── config/            # Configuration handling
+│   ├── messages/          # Message models
+│   └── payload/           # Payload storage
+├── internal/
+│   └── server/            # Embedded NATS server
+├── tests/                 # Python integration tests
+├── docs/adr/              # Architecture Decision Records
+├── .goreleaser.yaml       # Release configuration
+└── go.mod
 ```
 
 ## Architecture
@@ -279,6 +311,7 @@ See the [Architecture Decision Records](docs/adr/) for design rationale:
 
 - [ADR-001: Messaging Technology](docs/adr/ADR-001-messaging-technology.md) - Why NATS
 - [ADR-002: Message Protocol](docs/adr/ADR-002-message-protocol.md) - Message format design
+- [ADR-003: Network Identity](docs/adr/ADR-003-network-identity.md) - Agent identity and isolation
 
 ## License
 

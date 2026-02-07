@@ -11,8 +11,8 @@ type NeedyMessage struct {
 	CorrID    string    `json:"correlation_id"`
 	Timestamp time.Time `json:"timestamp"`
 	From      string    `json:"from"`
-	Type      string    `json:"type"`            // "need" or "response"
-	Intent    string    `json:"intent"`          // "offers", "job", "offer", etc
+	Type      string    `json:"type"`   // "need" or "response"
+	Intent    string    `json:"intent"` // "offers", "job", "offer", etc
 	To        string    `json:"to,omitempty"`
 	Content   string    `json:"content"`
 	Payload   string    `json:"payload_ref,omitempty"`

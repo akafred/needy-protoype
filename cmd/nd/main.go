@@ -195,7 +195,7 @@ var watchCmd = &cobra.Command{
 			<-sig
 			cancel()
 		}()
-		
+
 		for msg := range ch {
 			prefix := "need"
 			if msg.Type == messages.TypeResponse {
@@ -219,22 +219,22 @@ var fetchCmd = &cobra.Command{
 		if err != nil {
 			log.Fatal(err)
 		}
-		
+
 		path, err := payload.Fetch(args[0], cfg.GetTempDir())
 		if err != nil {
 			log.Fatal(err)
 		}
-		
+
 		fmt.Println(path)
 	},
 }
 
 var cleanupCmd = &cobra.Command{
-    Use: "cleanup",
-    Short: "Clean up old payloads",
-    Run: func(cmd *cobra.Command, args []string) {
-        fmt.Println("Not implemented yet")
-    },
+	Use:   "cleanup",
+	Short: "Clean up old payloads",
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Println("Not implemented yet")
+	},
 }
 
 var updateCmd = &cobra.Command{

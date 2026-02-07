@@ -52,14 +52,14 @@ func (c *Client) Watch(ctx context.Context) (<-chan *messages.NeedyMessage, erro
 			// Skip invalid messages
 			return
 		}
-		
+
 		select {
 		case ch <- &msg:
 		case <-ctx.Done():
 			return
 		}
 	})
-	
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to subscribe: %w", err)
 	}
