@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/akafred/needy/pkg/client"
 	"github.com/akafred/needy/pkg/config"
@@ -204,9 +205,12 @@ func publishResponse(corrID string, intent string, content string) {
 	fmt.Printf("Published response: %s\nPayload: %s\n", msg.ID, pref)
 }
 
+var watchTimeout int
+
 var watchCmd = &cobra.Command{
 	Use:   "watch",
 	Short: "Watch for messages",
+	Long:  "Watch for messages. Default timeout is 5 minutes. Use --timeout 0 for indefinite.",
 	Run: func(cmd *cobra.Command, args []string) {
 		cfg, err := config.Load()
 		if err != nil {
@@ -219,7 +223,15 @@ var watchCmd = &cobra.Command{
 		}
 		defer cli.Close()
 
-		ctx, cancel := context.WithCancel(context.Background())
+		var ctx context.Context
+		var cancel context.CancelFunc
+		if watchTimeout == 0 {
+			ctx, cancel = context.WithCancel(context.Background())
+			fmt.Printf("Watching %s as %s (indefinite, Ctrl+C to stop)...\n", client.Subject, cfg.AgentName)
+		} else {
+			ctx, cancel = context.WithTimeout(context.Background(), time.Duration(watchTimeout)*time.Second)
+			fmt.Printf("Watching %s as %s for %ds...\n", client.Subject, cfg.AgentName, watchTimeout)
+		}
 		defer cancel()
 
 		ch, err := cli.Watch(ctx)
@@ -229,8 +241,6 @@ var watchCmd = &cobra.Command{
 
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-
-		fmt.Printf("Watching %s as %s...\n", client.Subject, cfg.AgentName)
 
 		go func() {
 			<-sig
@@ -327,6 +337,7 @@ func main() {
 	needOffersCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 	needJobCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 	respondCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
+	watchCmd.Flags().IntVar(&watchTimeout, "timeout", 300, "Timeout in seconds (default 5m, 0 = indefinite)")
 
 	needCmd.AddCommand(needOffersCmd, needJobCmd)
 	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd, updateCmd, versionCmd, onboardCmd)
