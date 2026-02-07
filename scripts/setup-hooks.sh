@@ -25,6 +25,18 @@ if ! go vet ./... 2>/dev/null; then
     exit 1
 fi
 
+# GolangCI-Lint
+if command -v golangci-lint &> /dev/null; then
+    echo "Running golangci-lint..."
+    if ! golangci-lint run ./...; then
+        echo "golangci-lint failed"
+        exit 1
+    fi
+else
+    echo "⚠ golangci-lint not found. Skipping lint check."
+    echo "  Install it to catch errors locally: https://golangci-lint.run/usage/install/"
+fi
+
 # Check if any files were modified by formatting
 if ! git diff --exit-code --quiet; then
     echo "Files were modified by go fmt. Please stage the changes."
@@ -66,6 +78,9 @@ fi
 
 echo ""
 echo "=== End Coverage Report ==="
+echo ""
+echo "🚀 Remember to check GitHub Actions: https://github.com/akafred/needy/actions"
+echo ""
 EOF
 chmod +x "$HOOKS_DIR/post-commit"
 

@@ -116,8 +116,8 @@ func (h *TestHarness) StartServer() {
 // StopServer stops the NATS server.
 func (h *TestHarness) StopServer() {
 	if h.serverCmd != nil && h.serverCmd.Process != nil {
-		h.serverCmd.Process.Kill()
-		h.serverCmd.Wait()
+		_ = h.serverCmd.Process.Kill()
+		_ = h.serverCmd.Wait()
 	}
 }
 
@@ -267,8 +267,8 @@ func (a *Agent) StartWatch() {
 // StopWatch stops the watch process.
 func (a *Agent) StopWatch() {
 	if a.watchCmd != nil && a.watchCmd.Process != nil {
-		a.watchCmd.Process.Kill()
-		a.watchCmd.Wait()
+		_ = a.watchCmd.Process.Kill()
+		_ = a.watchCmd.Wait()
 		a.watchCmd = nil
 	}
 }

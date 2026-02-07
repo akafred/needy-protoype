@@ -35,15 +35,27 @@ func TestConfig_Save(t *testing.T) {
 
 func TestConfig_LoadFromCWD(t *testing.T) {
 	tmpDir := t.TempDir()
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	// Create config in temp dir
 	cfgPath := filepath.Join(tmpDir, ".needyconfig")
-	os.WriteFile(cfgPath, []byte(`{"agent_name":"alice","nats_url":"nats://test:4222"}`), 0644)
+	// Check error
+	if err := os.WriteFile(cfgPath, []byte(`{"agent_name":"alice","nats_url":"nats://test:4222"}`), 0644); err != nil {
+		t.Fatalf("Failed to write config: %v", err)
+	}
 
 	// Change to temp dir
-	os.Chdir(tmpDir)
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
 	cfg, err := Load()
 	if err != nil {
@@ -60,14 +72,25 @@ func TestConfig_LoadFromCWD(t *testing.T) {
 
 func TestConfig_LoadDefaultNatsURL(t *testing.T) {
 	tmpDir := t.TempDir()
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	// Create config without nats_url
 	cfgPath := filepath.Join(tmpDir, ".needyconfig")
-	os.WriteFile(cfgPath, []byte(`{"agent_name":"bob"}`), 0644)
+	if err := os.WriteFile(cfgPath, []byte(`{"agent_name":"bob"}`), 0644); err != nil {
+		t.Fatalf("Failed to write config: %v", err)
+	}
 
-	os.Chdir(tmpDir)
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
 	cfg, err := Load()
 	if err != nil {
@@ -82,17 +105,30 @@ func TestConfig_LoadDefaultNatsURL(t *testing.T) {
 func TestConfig_LoadFromParentDir(t *testing.T) {
 	tmpDir := t.TempDir()
 	subDir := filepath.Join(tmpDir, "sub", "dir")
-	os.MkdirAll(subDir, 0755)
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatalf("Failed to mkdir: %v", err)
+	}
 
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	// Create config in parent
 	cfgPath := filepath.Join(tmpDir, ".needyconfig")
-	os.WriteFile(cfgPath, []byte(`{"agent_name":"parent-agent"}`), 0644)
+	if err := os.WriteFile(cfgPath, []byte(`{"agent_name":"parent-agent"}`), 0644); err != nil {
+		t.Fatalf("Failed to write config: %v", err)
+	}
 
 	// Change to subdir
-	os.Chdir(subDir)
+	if err := os.Chdir(subDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
 	cfg, err := Load()
 	if err != nil {
@@ -106,13 +142,22 @@ func TestConfig_LoadFromParentDir(t *testing.T) {
 
 func TestConfig_LoadNotFound(t *testing.T) {
 	tmpDir := t.TempDir()
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	// No config file
-	os.Chdir(tmpDir)
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
-	_, err := Load()
+	_, err = Load()
 	if err == nil {
 		t.Error("expected error when config not found")
 	}
@@ -120,16 +165,27 @@ func TestConfig_LoadNotFound(t *testing.T) {
 
 func TestConfig_LoadInvalidJSON(t *testing.T) {
 	tmpDir := t.TempDir()
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	// Invalid JSON
 	cfgPath := filepath.Join(tmpDir, ".needyconfig")
-	os.WriteFile(cfgPath, []byte(`{invalid json`), 0644)
+	if err := os.WriteFile(cfgPath, []byte(`{invalid json`), 0644); err != nil {
+		t.Fatalf("Failed to write config: %v", err)
+	}
 
-	os.Chdir(tmpDir)
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
-	_, err := Load()
+	_, err = Load()
 	if err == nil {
 		t.Error("expected error for invalid JSON")
 	}
@@ -179,13 +235,24 @@ func TestConfig_GetTempDir_Absolute(t *testing.T) {
 
 func TestConfig_BaseDirSetOnLoad(t *testing.T) {
 	tmpDir := t.TempDir()
-	origDir, _ := os.Getwd()
-	defer os.Chdir(origDir)
+	origDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get CWD: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(origDir); err != nil {
+			t.Errorf("Failed to restore CWD: %v", err)
+		}
+	}()
 
 	cfgPath := filepath.Join(tmpDir, ".needyconfig")
-	os.WriteFile(cfgPath, []byte(`{"agent_name":"test"}`), 0644)
+	if err := os.WriteFile(cfgPath, []byte(`{"agent_name":"test"}`), 0644); err != nil {
+		t.Fatalf("Failed to write config: %v", err)
+	}
 
-	os.Chdir(tmpDir)
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Failed to chdir: %v", err)
+	}
 
 	cfg, err := Load()
 	if err != nil {
