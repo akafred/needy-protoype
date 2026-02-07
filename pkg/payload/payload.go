@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -41,7 +42,42 @@ func Store(srcPath, storeDir string) (string, error) {
 	return name, nil
 }
 
-// Fetch returns the absolute path to the payload
+// Cleanup removes payload files older than the specified duration from storeDir.
+// If dryRun is true, it only reports what would be deleted.
+// Returns the list of removed (or would-be-removed) file names.
+func Cleanup(storeDir string, maxAge time.Duration, dryRun bool) ([]string, error) {
+	entries, err := os.ReadDir(storeDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to read payload directory: %w", err)
+	}
+
+	cutoff := time.Now().Add(-maxAge)
+	var removed []string
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			if !dryRun {
+				path := filepath.Join(storeDir, entry.Name())
+				if err := os.Remove(path); err != nil {
+					return removed, fmt.Errorf("failed to remove %s: %w", entry.Name(), err)
+				}
+			}
+			removed = append(removed, entry.Name())
+		}
+	}
+
+	return removed, nil
+}
 func Fetch(ref, storeDir string) (string, error) {
 	path := filepath.Join(storeDir, ref)
 	if _, err := os.Stat(path); os.IsNotExist(err) {

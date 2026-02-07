@@ -149,3 +149,54 @@ func TestNew_UniqueIDs(t *testing.T) {
 		t.Error("expected different CorrIDs for different messages")
 	}
 }
+
+func TestValidateTypeIntent_ValidCombinations(t *testing.T) {
+	tests := []struct {
+		typ    string
+		intent string
+	}{
+		{TypeNeed, IntentOffers},
+		{TypeNeed, IntentJob},
+		{TypeResponse, IntentOffer},
+		{TypeResponse, IntentDone},
+		{TypeResponse, IntentFail},
+		{TypeResponse, IntentDecline},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.typ+"/"+tt.intent, func(t *testing.T) {
+			if err := ValidateTypeIntent(tt.typ, tt.intent); err != nil {
+				t.Errorf("expected valid combination %s/%s, got error: %v", tt.typ, tt.intent, err)
+			}
+		})
+	}
+}
+
+func TestValidateTypeIntent_InvalidType(t *testing.T) {
+	err := ValidateTypeIntent("invalid", IntentOffers)
+	if err == nil {
+		t.Error("expected error for invalid type")
+	}
+}
+
+func TestValidateTypeIntent_InvalidIntent(t *testing.T) {
+	tests := []struct {
+		typ    string
+		intent string
+	}{
+		{TypeNeed, IntentOffer},   // response intent used with need type
+		{TypeNeed, IntentDone},    // response intent used with need type
+		{TypeResponse, IntentOffers}, // need intent used with response type
+		{TypeResponse, IntentJob},    // need intent used with response type
+		{TypeNeed, "bogus"},
+		{TypeResponse, "bogus"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.typ+"/"+tt.intent, func(t *testing.T) {
+			if err := ValidateTypeIntent(tt.typ, tt.intent); err == nil {
+				t.Errorf("expected error for invalid combination %s/%s", tt.typ, tt.intent)
+			}
+		})
+	}
+}
