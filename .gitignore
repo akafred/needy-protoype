@@ -69,3 +69,8 @@ venv.bak/
 # Project specific
 .needyconfig
 /tmp/needy/
+
+# Go build artifacts
+/nd
+/ndadm
+coverage.out
