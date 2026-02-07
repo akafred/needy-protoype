@@ -43,14 +43,14 @@ class CLIAgent:
 
     def _run_cli(self, args: list[str], timeout: float = 10.0) -> subprocess.CompletedProcess:
         """Run an nd command for this agent."""
-        env = os.environ.copy()
+        nd_path = Path(__file__).parent.parent.parent / "nd"
         return subprocess.run(
-            ["python", "-m", "needy.cli.agent"] + args,
+            [str(nd_path)] + args,
             cwd=self.config_dir,
             capture_output=True,
             text=True,
             timeout=timeout,
-            env=env,
+            env=os.environ.copy(),
         )
 
     def need_offers(self, content: str, payload: Optional[Path] = None) -> dict:
@@ -119,13 +119,15 @@ class CLIAgent:
         if self._watch_process:
             return
         
+        nd_path = Path(__file__).parent.parent.parent / "nd"
         self._watch_output = []
         self._watch_process = subprocess.Popen(
-            ["python", "-m", "needy.cli.agent", "watch"],
+            [str(nd_path), "watch"],
             cwd=self.config_dir,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=os.environ.copy(),
         )
         
         def read_output():
@@ -201,19 +203,6 @@ class CLIScenarioRunner:
         self._base_dir: Optional[Path] = None
         self._server_process: Optional[subprocess.Popen] = None
 
-    def _run_admin(self, args: list[str]) -> subprocess.CompletedProcess:
-        """Run an ndadm command."""
-        env = os.environ.copy()
-        if self._base_dir:
-            env["NEEDY_SERVER_DIR"] = str(self._base_dir / "server")
-        
-        return subprocess.run(
-            ["python", "-m", "needy.cli.admin"] + args,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-
     def start_server(self) -> None:
         """Start the NATS server using ndadm."""
         if not self._base_dir:
@@ -230,12 +219,14 @@ class CLIScenarioRunner:
         self.nats_url = f"nats://localhost:{port}"
             
         print(f"Starting NATS server via ndadm on port {port}...")
-        result = self._run_admin(["start", "--port", str(port)])
+        ndadm_path = Path(__file__).parent.parent.parent / "ndadm"
         
-        if result.returncode != 0:
-            print(f"ndadm start failed: {result.stderr}")
-            if "already running" not in result.stdout:
-                 raise RuntimeError(f"Failed to start server: {result.stderr}")
+        self._server_process = subprocess.Popen(
+            [str(ndadm_path), "start", "--port", str(port)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
         
         # Helper to wait for port
         import time
@@ -247,13 +238,20 @@ class CLIScenarioRunner:
             except (ConnectionRefusedError, OSError):
                 time.sleep(0.1)
         else:
-            print(f"ndadm output: {result.stdout}")
-            print(f"ndadm stderr: {result.stderr}")
+            stdout, stderr = self._server_process.communicate(timeout=1)
+            print(f"ndadm stdout: {stdout}")
+            print(f"ndadm stderr: {stderr}")
             raise RuntimeError(f"Server failed to bind to port {port}")
 
     def stop_server(self) -> None:
-        """Stop the NATS server using ndadm."""
-        self._run_admin(["stop"])
+        """Stop the NATS server."""
+        if self._server_process:
+            self._server_process.terminate()
+            try:
+                self._server_process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._server_process.kill()
+            self._server_process = None
 
     def setup(self) -> None:
         """Set up the scenario environment."""

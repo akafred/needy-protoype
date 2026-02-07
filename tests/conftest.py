@@ -3,7 +3,12 @@
 import asyncio
 import os
 import tempfile
+import sys
 from pathlib import Path
+
+# Add python-proto to path so tests can import needy package
+sys.path.insert(0, str(Path(__file__).parent.parent / "python-proto"))
+
 from typing import AsyncGenerator, Generator
 
 import pytest
