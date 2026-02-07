@@ -128,6 +128,17 @@ var needJobCmd = &cobra.Command{
 	},
 }
 
+func storePayloadIfNeeded(cfg *config.Config) string {
+	if payloadPath == "" {
+		return ""
+	}
+	pref, err := payload.Store(payloadPath, cfg.GetTempDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	return pref
+}
+
 func publishNeed(intent string, content string, corrID string, to string) {
 	cfg, err := config.Load()
 	if err != nil {
@@ -140,14 +151,7 @@ func publishNeed(intent string, content string, corrID string, to string) {
 	}
 	defer cli.Close()
 
-	var pref string
-	if payloadPath != "" {
-		p, err := payload.Store(payloadPath, cfg.GetTempDir())
-		if err != nil {
-			log.Fatal(err)
-		}
-		pref = p
-	}
+	pref := storePayloadIfNeeded(cfg)
 
 	msg := messages.New(cfg.AgentName, messages.TypeNeed, intent, content, corrID)
 	msg.Payload = pref
@@ -186,14 +190,7 @@ func publishResponse(corrID string, intent string, content string) {
 	}
 	defer cli.Close()
 
-	var pref string
-	if payloadPath != "" {
-		p, err := payload.Store(payloadPath, cfg.GetTempDir())
-		if err != nil {
-			log.Fatal(err)
-		}
-		pref = p
-	}
+	pref := storePayloadIfNeeded(cfg)
 
 	msg := messages.New(cfg.AgentName, messages.TypeResponse, intent, content, corrID)
 	msg.Payload = pref

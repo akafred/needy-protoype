@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"log"
 	"time"
 
@@ -36,7 +37,7 @@ func (s *Server) Start() error {
 
 	// Wait for server to be ready for connections
 	if !s.ns.ReadyForConnections(10 * time.Second) {
-		return log.Output(2, "Server failed to start (timed out)")
+		return fmt.Errorf("server failed to start (timed out)")
 	}
 
 	log.Printf("NATS Server started on %s", s.ns.Addr().String())

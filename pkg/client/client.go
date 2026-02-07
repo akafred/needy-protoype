@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	"github.com/akafred/needy/pkg/config"
 	"github.com/akafred/needy/pkg/messages"
@@ -49,7 +50,7 @@ func (c *Client) Watch(ctx context.Context) (<-chan *messages.NeedyMessage, erro
 	sub, err := c.nc.Subscribe(Subject, func(m *nats.Msg) {
 		var msg messages.NeedyMessage
 		if err := json.Unmarshal(m.Data, &msg); err != nil {
-			// Skip invalid messages
+			log.Printf("Skipping invalid message: %v", err)
 			return
 		}
 

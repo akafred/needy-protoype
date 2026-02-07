@@ -286,7 +286,7 @@ go build -o ndadm ./cmd/ndadm
 ./scripts/setup-hooks.sh
 
 # Run tests
-pytest tests/test_scenarios.py -v
+go test ./... -v
 ```
 
 ### Project Structure
@@ -303,7 +303,7 @@ pytest tests/test_scenarios.py -v
 │   └── payload/           # Payload storage
 ├── internal/
 │   └── server/            # Embedded NATS server
-├── tests/                 # Python integration tests
+├── tests/                 # Go integration tests
 ├── docs/adr/              # Architecture Decision Records
 ├── .goreleaser.yaml       # Release configuration
 └── go.mod
