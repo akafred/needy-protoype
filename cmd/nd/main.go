@@ -12,6 +12,8 @@ import (
 	"github.com/akafred/needy/pkg/config"
 	"github.com/akafred/needy/pkg/messages"
 	"github.com/akafred/needy/pkg/payload"
+	"github.com/blang/semver"
+	"github.com/rhysd/go-github-selfupdate/selfupdate"
 	"github.com/spf13/cobra"
 )
 
@@ -20,7 +22,7 @@ var (
 	natsURL     string
 	tempDir     string
 	payloadPath string
-	destPath    string
+	version     = "dev"
 )
 
 var rootCmd = &cobra.Command{
@@ -49,7 +51,6 @@ var initCmd = &cobra.Command{
 	},
 }
 
-// statusCmd
 var statusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Show status",
@@ -58,11 +59,10 @@ var statusCmd = &cobra.Command{
 		if err != nil {
 			log.Fatal("Not initialized (run 'nd init' first)")
 		}
-		fmt.Printf("Agent: %s\nNATS: %s\nPayloads: %s\n", cfg.AgentName, cfg.NatsURL, cfg.GetTempDir())
+		fmt.Printf("Agent: %s\nNATS: %s\nPayloads: %s\nVersion: %s\n", cfg.AgentName, cfg.NatsURL, cfg.GetTempDir(), version)
 	},
 }
 
-// needCmd group
 var needCmd = &cobra.Command{
 	Use:   "need",
 	Short: "Express a need",
@@ -123,7 +123,6 @@ func publishNeed(intent string, content string, corrID string, to string) {
 	}
 }
 
-// respondCmd
 var respondCmd = &cobra.Command{
 	Use:   "respond [correlation_id] [intent] [content]",
 	Short: "Respond to a need",
@@ -164,7 +163,6 @@ func publishResponse(corrID string, intent string, content string) {
 	fmt.Printf("Published response: %s\nPayload: %s\n", msg.ID, pref)
 }
 
-// watchCmd
 var watchCmd = &cobra.Command{
 	Use:   "watch",
 	Short: "Watch for messages",
@@ -203,19 +201,15 @@ var watchCmd = &cobra.Command{
 			if msg.Type == messages.TypeResponse {
 				prefix = "response"
 			}
-			
 			payloadInfo := ""
 			if msg.Payload != "" {
 				payloadInfo = fmt.Sprintf(" (payload: %s)", msg.Payload)
 			}
-			
-			// Format: [type:intent] content (payload: ref)
 			fmt.Printf("[%s:%s] %s%s\n", prefix, msg.Intent, msg.Content, payloadInfo)
 		}
 	},
 }
 
-// fetchCmd
 var fetchCmd = &cobra.Command{
 	Use:   "fetch [payload_ref]",
 	Short: "Fetch a payload",
@@ -235,13 +229,53 @@ var fetchCmd = &cobra.Command{
 	},
 }
 
-// cleanupCmd
 var cleanupCmd = &cobra.Command{
     Use: "cleanup",
     Short: "Clean up old payloads",
     Run: func(cmd *cobra.Command, args []string) {
         fmt.Println("Not implemented yet")
     },
+}
+
+var updateCmd = &cobra.Command{
+	Use:   "self-update",
+	Short: "Update to latest version",
+	Run: func(cmd *cobra.Command, args []string) {
+		latest, found, err := selfupdate.DetectLatest("akafred/needy")
+		if err != nil {
+			log.Println("Binary update failed:", err)
+			return
+		}
+
+		v, err := semver.Parse(version)
+		if err != nil {
+			log.Printf("Current version '%s' is not valid semver. Skipping check.\n", version)
+		} else {
+			if !found || latest.Version.LTE(v) {
+				log.Println("Current binary is the latest version", version)
+				return
+			}
+		}
+
+		exe, err := os.Executable()
+		if err != nil {
+			log.Fatal("Could not locate executable path")
+		}
+
+		if err := selfupdate.UpdateTo(latest.AssetURL, exe); err != nil {
+			log.Println("Binary update failed:", err)
+			return
+		}
+		log.Println("Successfully updated to version", latest.Version)
+	},
+}
+
+var versionCmd = &cobra.Command{
+	Use:   "version",
+	Short: "Print the version number",
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Printf("nd version %s\n", version)
+	},
 }
 
 func main() {
@@ -254,7 +288,7 @@ func main() {
 	respondCmd.Flags().StringVar(&payloadPath, "payload", "", "Payload file")
 
 	needCmd.AddCommand(needOffersCmd, needJobCmd)
-	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd)
+	rootCmd.AddCommand(initCmd, statusCmd, needCmd, respondCmd, watchCmd, fetchCmd, cleanupCmd, updateCmd, versionCmd)
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)

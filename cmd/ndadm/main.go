@@ -1,16 +1,22 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/akafred/needy/internal/server"
+	"github.com/blang/semver"
+	"github.com/rhysd/go-github-selfupdate/selfupdate"
 	"github.com/spf13/cobra"
 )
 
-var port int
+var (
+	port    int
+	version = "dev"
+)
 
 var rootCmd = &cobra.Command{
 	Use:   "ndadm",
@@ -40,9 +46,50 @@ var startCmd = &cobra.Command{
 	},
 }
 
+var updateCmd = &cobra.Command{
+	Use:   "self-update",
+	Short: "Update to latest version",
+	Run: func(cmd *cobra.Command, args []string) {
+		latest, found, err := selfupdate.DetectLatest("akafred/needy")
+		if err != nil {
+			log.Println("Binary update failed:", err)
+			return
+		}
+
+		v, err := semver.Parse(version)
+		if err != nil {
+			log.Printf("Current version '%s' is not valid semver. Skipping check.\n", version)
+		} else {
+			if !found || latest.Version.LTE(v) {
+				log.Println("Current binary is the latest version", version)
+				return
+			}
+		}
+
+		exe, err := os.Executable()
+		if err != nil {
+			log.Fatal("Could not locate executable path")
+		}
+
+		if err := selfupdate.UpdateTo(latest.AssetURL, exe); err != nil {
+			log.Println("Binary update failed:", err)
+			return
+		}
+		log.Println("Successfully updated to version", latest.Version)
+	},
+}
+
+var versionCmd = &cobra.Command{
+	Use:   "version",
+	Short: "Print the version number",
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Printf("ndadm version %s\n", version)
+	},
+}
+
 func main() {
 	startCmd.Flags().IntVarP(&port, "port", "p", 4222, "Port to listen on")
-	rootCmd.AddCommand(startCmd)
+	rootCmd.AddCommand(startCmd, updateCmd, versionCmd)
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
