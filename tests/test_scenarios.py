@@ -263,3 +263,168 @@ class TestAgentStatusCLI:
             
             # Should complete without error
             assert output is not None
+
+
+class TestVersionCommand:
+    """Test version command."""
+
+    def test_version_shows_output(self):
+        """Test nd version shows version info."""
+        with CLIScenarioRunner() as runner:
+            alice = runner.add_agent("alice")
+            
+            # Get version via direct CLI call
+            result = alice._run_cli(["version"])
+            
+            assert result.returncode == 0
+            assert "nd version" in result.stdout
+
+
+class TestDeclineResponse:
+    """Test decline response intent."""
+
+    def test_respond_decline(self):
+        """Test agent can decline a need."""
+        with CLIScenarioRunner() as runner:
+            runner.start_server()
+            alice = runner.add_agent("alice")
+            bob = runner.add_agent("bob")
+            
+            need_result = alice.need_offers("specialized task")
+            corr_id = need_result["correlation_id"]
+            time.sleep(0.2)
+            
+            # Bob declines (not his specialty)
+            result = bob._run_cli(["respond", corr_id, "decline", "not my specialty"])
+            
+            assert result.returncode == 0
+            assert "Published response" in result.stdout
+
+
+class TestFetchCommand:
+    """Test fetch command for payloads."""
+
+    def test_fetch_payload(self):
+        """Test fetching a stored payload."""
+        with CLIScenarioRunner() as runner:
+            runner.start_server()
+            alice = runner.add_agent("alice")
+            
+            # Create and store a payload file
+            test_file = alice.config_dir / "original.txt"
+            test_file.write_text("Payload content here")
+            
+            # Send need with payload
+            result = alice.need_offers("process this", payload=test_file)
+            
+            # Extract payload ref from output
+            output = result["output"]
+            payload_ref = None
+            for line in output.split("\n"):
+                if "Payload:" in line:
+                    payload_ref = line.split("Payload:")[1].strip()
+                    break
+            
+            assert payload_ref is not None, "Payload ref not found in output"
+            
+            # Fetch the payload
+            fetch_result = alice._run_cli(["fetch", payload_ref])
+            
+            assert fetch_result.returncode == 0
+            # Output should contain path to file
+            assert payload_ref in fetch_result.stdout or "payloads" in fetch_result.stdout.lower()
+
+    def test_fetch_nonexistent_payload(self):
+        """Test fetch fails gracefully for missing payload."""
+        with CLIScenarioRunner() as runner:
+            alice = runner.add_agent("alice")
+            
+            # Try to fetch non-existent payload
+            result = alice._run_cli(["fetch", "nonexistent-file.txt"])
+            
+            # Should fail with error
+            assert result.returncode != 0
+
+
+class TestPayloadRoundTrip:
+    """Test full payload round-trip between agents."""
+
+    def test_payload_sent_and_received(self):
+        """Test payload can be shared between agents."""
+        with CLIScenarioRunner() as runner:
+            runner.start_server()
+            alice = runner.add_agent("alice")
+            bob = runner.add_agent("bob")
+            
+            # Alice creates a document
+            doc_content = "Important document content for Bob"
+            doc_file = alice.config_dir / "document.txt"
+            doc_file.write_text(doc_content)
+            
+            # Alice sends need with payload
+            bob.start_watch()
+            time.sleep(0.3)
+            
+            need_result = alice.need_offers("review this document", payload=doc_file)
+            corr_id = need_result["correlation_id"]
+            time.sleep(0.3)
+            
+            # Extract payload ref
+            payload_ref = None
+            for line in need_result["output"].split("\n"):
+                if "Payload:" in line:
+                    payload_ref = line.split("Payload:")[1].strip()
+                    break
+            
+            # Bob offers
+            bob.respond_offer(corr_id, "I'll review it")
+            time.sleep(0.2)
+            
+            # Alice assigns
+            alice.need_job("bob", corr_id, "please review")
+            time.sleep(0.2)
+            
+            # Bob creates result
+            result_content = "Review complete: looks good!"
+            result_file = bob.config_dir / "review.txt"
+            result_file.write_text(result_content)
+            
+            # Bob responds with result payload
+            done_result = bob.respond_done(corr_id, "review complete", payload=result_file)
+            
+            assert "Payload:" in done_result["output"]
+            
+            # Stop watching
+            bob.stop_watch()
+
+
+class TestNeedJobWithPayload:
+    """Test need job command with payload attachment."""
+
+    def test_job_assignment_with_payload(self):
+        """Test assigning a job with additional payload data."""
+        with CLIScenarioRunner() as runner:
+            runner.start_server()
+            alice = runner.add_agent("alice")
+            bob = runner.add_agent("bob")
+            
+            # Initial need
+            need_result = alice.need_offers("translation task")
+            corr_id = need_result["correlation_id"]
+            time.sleep(0.2)
+            
+            bob.respond_offer(corr_id, "I can translate")
+            time.sleep(0.2)
+            
+            # Alice assigns with additional context file
+            context_file = alice.config_dir / "translation_context.txt"
+            context_file.write_text("Use formal language, target audience is executives")
+            
+            # Assign job with payload
+            result = alice._run_cli([
+                "need", "job", "bob", corr_id, "translate to French",
+                "--payload", str(context_file)
+            ])
+            
+            assert result.returncode == 0
+            assert "Payload:" in result.stdout
