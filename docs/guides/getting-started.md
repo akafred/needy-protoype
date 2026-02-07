@@ -10,14 +10,21 @@ Before starting, ensure you have:
 
 ## Installation
 
-### Option A: Download Binaries (Recommended)
+### Option A: Homebrew (macOS/Linux)
+
+```bash
+brew install akafred/needy/nd
+brew install akafred/needy/ndadm
+```
+
+### Option B: Download Binaries
 
 ```bash
 # macOS/Linux
 curl -sSfL https://github.com/akafred/needy/releases/latest/download/install.sh | sh
 ```
 
-### Option B: Build from Source
+### Option C: Build from Source
 
 ```bash
 git clone https://github.com/akafred/needy.git

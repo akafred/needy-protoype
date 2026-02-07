@@ -38,7 +38,6 @@ go test ./...
 │   └── server/            # Embedded NATS server
 ├── tests/                  # Go integration tests
 │   └── integration/       # Scenario tests (invoke binaries)
-├── python-proto/           # Archived Python implementation
 ├── docs/
 │   ├── adr/               # Architecture Decision Records
 │   └── guides/            # User guides

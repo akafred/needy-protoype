@@ -59,3 +59,19 @@ changelog:
     exclude:
       - '^docs:'
       - '^test:'
+      - '^chore:'
+
+brews:
+  - name: needy
+    repository:
+      owner: akafred
+      name: homebrew-needy
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/akafred/needy"
+    description: "AI Agent Coordination System using the Needs Pattern"
+    license: "MIT"
+    install: |
+      bin.install "nd"
+      bin.install "ndadm"
+
