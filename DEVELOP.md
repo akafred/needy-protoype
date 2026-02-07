@@ -4,8 +4,7 @@ This document explains how to work with the Needy codebase.
 
 ## Prerequisites
 
-- **Go 1.25+** (or latest stable)
-- **Python 3.11+** (for running integration tests)
+- **Go 1.21+** (or latest stable)
 - **Git**
 
 ## Quick Start
@@ -20,7 +19,7 @@ go build -o nd ./cmd/nd
 go build -o ndadm ./cmd/ndadm
 
 # Run tests
-pytest tests/test_scenarios.py -v
+go test ./...
 ```
 
 ## Project Structure
@@ -37,9 +36,8 @@ pytest tests/test_scenarios.py -v
 │   └── payload/           # Payload storage
 ├── internal/               # Private packages
 │   └── server/            # Embedded NATS server
-├── tests/                  # Python integration tests
-│   ├── scenarios/         # Test infrastructure
-│   └── test_scenarios.py  # Scenario tests
+├── tests/                  # Go integration tests
+│   └── integration/       # Scenario tests (invoke binaries)
 ├── python-proto/           # Archived Python implementation
 ├── docs/
 │   ├── adr/               # Architecture Decision Records
@@ -90,45 +88,39 @@ goreleaser release --clean
 
 ## Testing
 
-### Integration Tests
-
-The integration tests use Python to orchestrate CLI scenarios:
+### Unit Tests
 
 ```bash
-# Install Python dependencies
-cd python-proto
-pip install -e ".[dev]"
-cd ..
-
-# Run scenario tests
-pytest tests/test_scenarios.py -v
-
-# Run with coverage reporting
-pytest tests/test_scenarios.py -v --cov=tests
-```
-
-### Go Unit Tests
-
-```bash
-# Run all Go tests
-go test ./...
+# Run package unit tests
+go test ./pkg/... ./internal/... -v
 
 # With coverage
-go test -coverprofile=coverage.out ./...
+go test -coverprofile=coverage.out ./pkg/... ./internal/...
 go tool cover -html=coverage.out
 ```
 
-### Test Coverage
+### Integration Tests
 
-Check coverage for both Go and Python:
+Integration tests invoke the compiled `nd` and `ndadm` binaries:
 
 ```bash
-# Go coverage
+# Build first (required)
+go build -o nd ./cmd/nd
+go build -o ndadm ./cmd/ndadm
+
+# Run integration tests
+go test ./tests/integration/... -v
+```
+
+### All Tests
+
+```bash
+# Run everything
+go test ./... -v
+
+# With coverage
 go test -coverprofile=coverage.out ./...
 go tool cover -func=coverage.out
-
-# Python test coverage (of test infrastructure)
-pytest tests/ --cov=tests --cov-report=term-missing
 ```
 
 ## Code Quality
@@ -136,22 +128,14 @@ pytest tests/ --cov=tests --cov-report=term-missing
 ### Linting
 
 ```bash
-# Go
 go vet ./...
 golangci-lint run
-
-# Python
-ruff check tests/
 ```
 
 ### Formatting
 
 ```bash
-# Go
 go fmt ./...
-
-# Python
-ruff format tests/
 ```
 
 ## Git Hooks
@@ -170,7 +154,7 @@ The hooks include:
 
 1. Add the command definition in `cmd/nd/main.go` or `cmd/ndadm/main.go`
 2. Add any new packages to `pkg/` if needed
-3. Add a scenario test in `tests/test_scenarios.py`
+3. Add an integration test in `tests/integration/scenarios_test.go`
 4. Update the README with CLI documentation
 
 Example adding a new command:
@@ -184,8 +168,9 @@ var myCmd = &cobra.Command{
     },
 }
 
-func init() {
+func main() {
     rootCmd.AddCommand(myCmd)
+    // ...
 }
 ```
 
@@ -230,8 +215,8 @@ Releases are automated via GitHub Actions:
 
 Users can then update via:
 ```bash
-nd self-update
-ndadm self-update
+nd update
+ndadm update
 ```
 
 ## Troubleshooting
