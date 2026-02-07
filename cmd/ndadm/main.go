@@ -14,8 +14,9 @@ import (
 )
 
 var (
-	port    int
-	version = "dev"
+	port        int
+	monitorPort int
+	version     = "dev"
 )
 
 var rootCmd = &cobra.Command{
@@ -27,7 +28,7 @@ var startCmd = &cobra.Command{
 	Use:   "start",
 	Short: "Start embedded NATS server",
 	Run: func(cmd *cobra.Command, args []string) {
-		srv, err := server.NewServer(port)
+		srv, err := server.NewServer(port, monitorPort)
 		if err != nil {
 			log.Fatalf("Error creating server: %v", err)
 		}
@@ -89,6 +90,7 @@ var versionCmd = &cobra.Command{
 
 func main() {
 	startCmd.Flags().IntVarP(&port, "port", "p", 4222, "Port to listen on")
+	startCmd.Flags().IntVar(&monitorPort, "monitor-port", 8222, "HTTP monitor port (0 to disable)")
 	rootCmd.AddCommand(startCmd, updateCmd, versionCmd)
 
 	if err := rootCmd.Execute(); err != nil {

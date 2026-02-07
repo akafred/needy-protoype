@@ -14,10 +14,10 @@ type Server struct {
 }
 
 // NewServer creates a new embedded NATS server
-func NewServer(port int) (*Server, error) {
+func NewServer(port, monitorPort int) (*Server, error) {
 	opts := &server.Options{
 		Port:     port,
-		HTTPPort: 8222, // Monitor port
+		HTTPPort: monitorPort,
 	}
 
 	ns, err := server.NewServer(opts)

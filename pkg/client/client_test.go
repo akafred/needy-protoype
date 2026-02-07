@@ -20,7 +20,7 @@ func getFreePort() int {
 
 func startTestServer(t *testing.T) (*server.Server, int) {
 	port := getFreePort()
-	srv, err := server.NewServer(port)
+	srv, err := server.NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("failed to create server: %v", err)
 	}

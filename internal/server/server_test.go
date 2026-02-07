@@ -15,7 +15,7 @@ func getFreePort() int {
 
 func TestNewServer(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
@@ -26,7 +26,7 @@ func TestNewServer(t *testing.T) {
 
 func TestServer_StartAndStop(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestServer_StartAndStop(t *testing.T) {
 
 func TestServer_MultipleStarts(t *testing.T) {
 	port := getFreePort()
-	srv, err := NewServer(port)
+	srv, err := NewServer(port, 0)
 	if err != nil {
 		t.Fatalf("NewServer failed: %v", err)
 	}
